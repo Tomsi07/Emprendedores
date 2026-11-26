@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { router, useForm } from '@inertiajs/vue3'
+import { useForm } from '@inertiajs/vue3'
 import SidebarNav from '@/Components/SidebarNav.vue'
 
 const props = defineProps({
@@ -91,14 +91,6 @@ const guardarEdicion = () => {
   })
 }
 
-const destroy = (id) => {
-  if (confirm('¿Estás seguro de que deseas eliminar esta necesidad?')) {
-    router.delete(`/necesidades/${id}`, {
-      preserveScroll: true
-    })
-  }
-}
-
 // Campos de la ventana (línea simple) y de los filtros (caja con foco verde)
 const inputLinea =
   'w-full bg-transparent border-0 border-b border-slate-300 px-0 py-2 text-sm text-[#0e1729] placeholder-slate-400 focus:border-[#1d4b44] focus:ring-0 outline-none transition-colors'
@@ -124,7 +116,7 @@ const botonPag = 'min-w-[2rem] rounded-md border px-2.5 py-1.5 text-center text-
         <div class="border-l-4 border-[#1d4b44] pl-4">
           <h1 class="text-3xl font-medium text-[#0e1729]">NECESIDADES</h1>
           <p class="text-sm text-slate-500 mt-1">
-            Listado general de necesidades registradas para los emprendimientos.
+            Listado de necesidades de los emprendimientos.
           </p>
         </div>
       </header>
@@ -153,12 +145,12 @@ const botonPag = 'min-w-[2rem] rounded-md border px-2.5 py-1.5 text-center text-
       <!-- Tabla -->
       <section class="space-y-4">
         <div class="overflow-x-auto rounded-lg border border-slate-200">
-          <table class="w-full text-left text-sm">
+          <table class="w-full table-fixed text-left text-sm">
             <thead>
               <tr class="border-b border-slate-300 bg-slate-100 text-xs text-slate-700">
-                <th :class="th">Necesidad</th>
-                <th :class="th">Emprendimiento</th>
-                <th :class="[th, 'text-right']">Acciones</th>
+                <th class="w-[55%] px-4 py-3 font-medium">Necesidad</th>
+                <th class="w-[30%] px-4 py-3 font-medium">Emprendimiento</th>
+                <th class="w-[180px] px-4 py-3 text-right font-medium">Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -167,21 +159,23 @@ const botonPag = 'min-w-[2rem] rounded-md border px-2.5 py-1.5 text-center text-
                 :key="item.idNecesidad || item.id"
                 class="border-b border-slate-200 hover:bg-slate-50 transition-colors"
               >
-                <td :class="[td, 'font-semibold']">{{ item.descripcion }}</td>
-                <td :class="[td, 'text-slate-600']">{{ item.nombreEmprendimiento || 'N/A' }}</td>
-                <td :class="[td, 'text-right space-x-2']">
-                  <button
-                    @click="abrirEditar(item)"
-                    class="rounded-md border border-[#1d4b44] px-3 py-1.5 text-xs font-medium text-[#1d4b44] hover:bg-[#1d4b44] hover:text-white focus:outline-none focus:ring-2 focus:ring-[#2b9a82] transition-colors"
-                  >
-                    Editar
-                  </button>
-                  <button
-                    @click="destroy(item.idNecesidad || item.id)"
-                    class="rounded-md border border-rose-300 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-300 transition-colors"
-                  >
-                    Eliminar
-                  </button>
+                <td :class="[td, 'min-w-0 font-semibold']">
+                  <div class="truncate" :title="item.descripcion">{{ item.descripcion }}</div>
+                </td>
+                <td :class="[td, 'min-w-0 text-slate-600']">
+                  <div class="truncate" :title="item.nombreEmprendimiento || ''">
+                    {{ item.nombreEmprendimiento || 'N/A' }}
+                  </div>
+                </td>
+                <td :class="[td, 'whitespace-nowrap']">
+                  <div class="flex items-center justify-end gap-2">
+                    <button
+                      @click="abrirEditar(item)"
+                      class="rounded-md border border-[#1d4b44] px-3 py-1.5 text-xs font-medium text-[#1d4b44] hover:bg-[#1d4b44] hover:text-white focus:outline-none focus:ring-2 focus:ring-[#2b9a82] transition-colors"
+                    >
+                      Editar
+                    </button>
+                  </div>
                 </td>
               </tr>
               <tr v-if="visibles.length === 0">

@@ -29,6 +29,8 @@ class EmprendimientoController extends Controller
                     'rubro'                => $e->rubro,
                     'productosServicios'   => $e->productosServicios,
                     'necesidades'          => $necesidad?->descripcion,
+                    'descripcion'          => $e->descripcion,
+                    'fechaAlta'            => $e->created_at?->format('Y-m-d'),
                     'emprendedor'          => $responsable ? [
                         'idEmprendedor'     => $responsable->idEmprendedor,
                         'nombreEmprendedor' => $responsable->nombreEmprendedor,
@@ -52,13 +54,15 @@ class EmprendimientoController extends Controller
         DB::transaction(function () use ($validated) {
             $emprendedor = $this->guardarResponsable($validated);
 
-            Emprendimiento::create([
+            $emprendimiento = Emprendimiento::create([
                 'idEmprendedor'        => $emprendedor->getKey(),
                 'nombreEmprendimiento' => $validated['nombreEmprendimiento'],
                 'estado'               => $validated['estado'],
                 'rubro'                => $validated['rubro'] ?? null,
                 'productosServicios'   => $this->limpiar($validated['actividades'] ?? null),
             ]);
+
+            $this->guardarNecesidad($emprendimiento, $validated['necesidades'] ?? null);
         });
 
         return redirect()->back()->with('success', 'Emprendimiento guardado con éxito.');
@@ -79,6 +83,8 @@ class EmprendimientoController extends Controller
                 'rubro'                => $validated['rubro'] ?? null,
                 'productosServicios'   => $this->limpiar($validated['actividades'] ?? null),
             ]);
+
+            $this->guardarNecesidad($emprendimiento, $validated['necesidades'] ?? null);
         });
 
         return redirect()->back()->with('success', 'Emprendimiento actualizado con éxito.');
@@ -89,11 +95,9 @@ class EmprendimientoController extends Controller
         $emprendimiento = Emprendimiento::findOrFail($id);
 
         DB::transaction(function () use ($emprendimiento) {
+            // Las necesidades se eliminan lógicamente (SoftDeletes). Las filas
+            // de asistencia se conservan para no perder las marcas si se restaura.
             $emprendimiento->necesidades()->delete();
-            DB::table('asistencia')
-                ->where('idEmprendimiento', $emprendimiento->idEmprendimiento)
-                ->delete();
-
             $emprendimiento->delete();
         });
 
@@ -110,8 +114,36 @@ class EmprendimientoController extends Controller
             'rubro'                => 'nullable|string|max:255',
             'estado'               => 'required|string|in:Activo,Inactivo,Suspendido',
             'actividades'          => 'nullable|string|max:1000',
-            'necesidades'          => 'nullable|string|max:255',
+            'necesidades'          => 'nullable|string|max:1000',
         ]);
+    }
+
+    /**
+     * Persiste el campo "necesidades" del formulario en la tabla necesidades.
+     * El listado del panel lee la primera necesidad general (sin evento),
+     * así que se reutiliza esa fila si ya existe.
+     */
+    private function guardarNecesidad(Emprendimiento $emprendimiento, ?string $texto): void
+    {
+        $texto = $this->limpiar($texto);
+        $necesidad = $emprendimiento->necesidades()
+            ->whereNull('idEvento')
+            ->orderBy('idNecesidad')
+            ->first();
+
+        if ($texto === null) {
+            $necesidad?->delete(); // borrado lógico
+            return;
+        }
+
+        if ($necesidad) {
+            $necesidad->update(['descripcion' => $texto]);
+        } else {
+            $emprendimiento->necesidades()->create([
+                'idEvento'    => null,
+                'descripcion' => $texto,
+            ]);
+        }
     }
 
     private function limpiar(?string $texto): ?string

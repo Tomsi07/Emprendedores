@@ -24,6 +24,7 @@ watch(
 const busqueda = ref('')
 const pendientes = ref(0)
 const rubroElegido = ref(TODOS)
+const estadoElegido = ref('') // '', 'convocado', 'asistio', 'sin'
 const pagina = ref(1)
 const error = ref('')
 const guardadoOk = ref(false)
@@ -142,15 +143,26 @@ const actual = computed(
   () => pestanias.value.find((p) => p.rubro === rubroElegido.value) ?? pestanias.value[0]
 )
 
-watch([rubroElegido, busqueda], () => {
+watch([rubroElegido, busqueda, estadoElegido], () => {
   pagina.value = 1
 })
 
-const totalPaginas = computed(() => Math.max(1, Math.ceil(actual.value.items.length / POR_PAGINA)))
+// El filtro de estado se aplica sobre la pestaña de rubro activa, sin
+// modificar los contadores "Conv./Asist." de las pestañas.
+const itemsFiltrados = computed(() =>
+  actual.value.items.filter((e) => {
+    if (!estadoElegido.value) return true
+    if (estadoElegido.value === 'convocado') return !!e.convocado
+    if (estadoElegido.value === 'asistio') return !!e.asistio
+    return !e.convocado && !e.asistio
+  })
+)
+
+const totalPaginas = computed(() => Math.max(1, Math.ceil(itemsFiltrados.value.length / POR_PAGINA)))
 const paginaActual = computed(() => Math.min(pagina.value, totalPaginas.value))
 const desde = computed(() => (paginaActual.value - 1) * POR_PAGINA)
-const visibles = computed(() => actual.value.items.slice(desde.value, desde.value + POR_PAGINA))
-const hasta = computed(() => Math.min(desde.value + POR_PAGINA, actual.value.items.length))
+const visibles = computed(() => itemsFiltrados.value.slice(desde.value, desde.value + POR_PAGINA))
+const hasta = computed(() => Math.min(desde.value + POR_PAGINA, itemsFiltrados.value.length))
 
 const ventana = computed(() => {
   const inicio = Math.max(1, Math.min(paginaActual.value - 2, totalPaginas.value - 4))
@@ -166,7 +178,44 @@ const irA = (n) => {
 
 const totalConvocados = computed(() => lista.value.filter((e) => e.convocado).length)
 const totalAsistentes = computed(() => lista.value.filter((e) => e.asistio).length)
+const totalSinMarcas = computed(
+  () => lista.value.filter((e) => !e.convocado && !e.asistio).length
+)
+const textoResumen = computed(() => {
+  const c = totalConvocados.value
+  const a = totalAsistentes.value
+  const total = lista.value.length
+  return `${c} ${c === 1 ? 'convocado' : 'convocados'} y ${a} ${a === 1 ? 'asistido' : 'asistentes'}, de ${total} ${total === 1 ? 'emprendimiento' : 'emprendimientos'}.`
+})
 const puedeExportar = computed(() => totalAsistentes.value > 0 && pendientes.value === 0)
+
+const filtrosEstado = computed(() => [
+  {
+    clave: 'convocado',
+    etiqueta: 'Convocados',
+    total: totalConvocados.value,
+    activo: 'border-[#b78b00] bg-[#fff6d9] text-[#7a5d00]',
+    inactivo: 'border-[#f2c230]/60 bg-white text-[#7a5d00] hover:bg-[#fffbf0]'
+  },
+  {
+    clave: 'asistio',
+    etiqueta: 'Asistidos',
+    total: totalAsistentes.value,
+    activo: 'border-[#2b9a82] bg-[#e6f4ef] text-[#1f7a66]',
+    inactivo: 'border-[#2b9a82]/40 bg-white text-[#1f7a66] hover:bg-[#f1faf7]'
+  },
+  {
+    clave: 'sin',
+    etiqueta: 'Sin marcas',
+    total: totalSinMarcas.value,
+    activo: 'border-[#1d4b44] bg-slate-100 text-[#1d4b44]',
+    inactivo: 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'
+  }
+])
+
+const alternarEstado = (clave) => {
+  estadoElegido.value = estadoElegido.value === clave ? '' : clave
+}
 
 const estadoGuardado = computed(() => {
   if (pendientes.value > 0) return 'guardando'
@@ -348,11 +397,32 @@ const botonPagina =
             class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm placeholder:text-slate-400 focus:border-[#2b9a82] focus:outline-none focus:ring-2 focus:ring-[#2b9a82]/30"
           />
         </div>
-        <div class="flex flex-wrap items-center gap-4">
-          <p class="text-sm text-slate-600">
-            {{ totalConvocados }} convocados y {{ totalAsistentes }} asistentes, de
-            {{ lista.length }} emprendimientos.
-          </p>
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex flex-wrap items-center gap-2" aria-label="Filtrar por estado">
+            <button
+              v-for="op in filtrosEstado"
+              :key="op.clave"
+              type="button"
+              :aria-pressed="estadoElegido === op.clave"
+              :class="[
+                estadoElegido === op.clave ? op.activo : op.inactivo,
+                'inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[#2b9a82] focus:ring-offset-1'
+              ]"
+              @click="alternarEstado(op.clave)"
+            >
+              {{ op.etiqueta }}
+              <span class="rounded-full bg-white/70 px-2 py-0.5 text-xs font-semibold">{{ op.total }}</span>
+            </button>
+            <button
+              v-if="estadoElegido"
+              type="button"
+              class="rounded-md px-2 py-2 text-xs font-medium text-slate-500 underline-offset-4 hover:text-[#1d4b44] hover:underline focus:outline-none focus:ring-2 focus:ring-[#2b9a82]"
+              @click="estadoElegido = ''"
+            >
+              Ver todos
+            </button>
+          </div>
+          <p class="text-sm text-slate-600">{{ textoResumen }}</p>
           <GuardadoIndicador :estado="estadoGuardado" />
           <a
             v-if="puedeExportar"
@@ -391,8 +461,11 @@ const botonPagina =
       <p v-else-if="filtrados.length === 0" class="py-10 text-center text-slate-400">
         No se encontraron emprendimientos para "{{ busqueda }}".
       </p>
+      <p v-else-if="itemsFiltrados.length === 0" class="py-10 text-center text-slate-400">
+        No hay emprendimientos con el estado seleccionado en esta vista.
+      </p>
 
-      <template v-else>
+      <template v-else-if="itemsFiltrados.length > 0">
         <nav aria-label="Rubros" class="flex gap-2 overflow-x-auto pb-2">
           <div
             v-for="p in pestanias"
@@ -485,22 +558,36 @@ const botonPagina =
                   :class="claseFila(e)"
                   class="border-b border-slate-200 align-middle transition-colors"
                 >
-                  <td class="py-3 pl-4 pr-4 break-words">
-                    <span class="block font-semibold">{{ e.nombreEmprendimiento }}</span>
-                    <span v-if="actual.rubro === TODOS" class="block text-xs text-slate-500">
+                  <td class="min-w-0 py-3 pl-4 pr-4">
+                    <div class="truncate font-semibold" :title="e.nombreEmprendimiento">
+                      {{ e.nombreEmprendimiento }}
+                    </div>
+                    <div
+                      v-if="actual.rubro === TODOS"
+                      class="truncate text-xs text-slate-500"
+                      :title="rubroDe(e)"
+                    >
                       {{ rubroDe(e) }}
-                    </span>
+                    </div>
                   </td>
-                  <td class="py-3 pr-4 text-slate-700 break-words">
-                    <template v-if="lineas(e.responsables).length">
-                      <span v-for="(r, i) in lineas(e.responsables)" :key="i" class="block">{{ r }}</span>
-                    </template>
+                  <td class="min-w-0 py-3 pr-4 text-slate-700">
+                    <div
+                      v-if="lineas(e.responsables).length"
+                      class="max-h-20 overflow-y-auto break-all text-xs leading-5"
+                      :title="lineas(e.responsables).join('\n')"
+                    >
+                      <div v-for="(r, i) in lineas(e.responsables)" :key="i">{{ r }}</div>
+                    </div>
                     <span v-else class="text-slate-400">-</span>
                   </td>
-                  <td class="py-3 pr-4 text-slate-700 break-words">
-                    <template v-if="lineas(e.contacto).length">
-                      <span v-for="(c, i) in lineas(e.contacto)" :key="i" class="block">{{ c }}</span>
-                    </template>
+                  <td class="min-w-0 py-3 pr-4 text-slate-700">
+                    <div
+                      v-if="lineas(e.contacto).length"
+                      class="max-h-20 overflow-y-auto break-all text-xs leading-5"
+                      :title="lineas(e.contacto).join('\n')"
+                    >
+                      <div v-for="(c, i) in lineas(e.contacto)" :key="i">{{ c }}</div>
+                    </div>
                     <span v-else class="text-slate-400">-</span>
                   </td>
                   <td class="p-0">
@@ -536,7 +623,7 @@ const botonPagina =
             :aria-label="`Paginación de ${actual.nombre}`"
           >
             <p class="text-xs text-slate-500">
-              Mostrando {{ desde + 1 }}-{{ hasta }} de {{ actual.items.length }}
+              Mostrando {{ desde + 1 }}-{{ hasta }} de {{ itemsFiltrados.length }}
             </p>
             <div class="flex items-center gap-1">
               <button

@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (! Schema::hasColumn('emprendimiento', 'estado')) {
+        if (Schema::hasTable('emprendimiento') && ! Schema::hasColumn('emprendimiento', 'estado')) {
             Schema::table('emprendimiento', function (Blueprint $table) {
                 $table->enum('estado', ['Activo', 'Inactivo', 'Suspendido'])
                     ->default('Activo')
@@ -16,11 +16,12 @@ return new class extends Migration
             });
         }
     }
-
     public function down(): void
     {
-        Schema::table('emprendimiento', function (Blueprint $table) {
-            $table->dropColumn('estado');
-        });
+        if (Schema::hasTable('emprendimiento') && Schema::hasColumn('emprendimiento', 'estado')) {
+            Schema::table('emprendimiento', function (Blueprint $table) {
+                $table->dropColumn('estado');
+            });
+        }
     }
 };

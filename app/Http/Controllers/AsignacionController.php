@@ -58,7 +58,9 @@ class AsignacionController extends Controller
                 return [
                     'idEmprendimiento'     => $e->idEmprendimiento,
                     'nombreEmprendimiento' => $e->nombreEmprendimiento,
-                    'rubro'                => $rubros->get($e->idEmprendimiento) ?: null,
+                    // Si no hay especializaciones cargadas en actividades, se usa
+                    // el rubro guardado en el emprendimiento (si no, queda "Sin rubro").
+                    'rubro'                => $rubros->get($e->idEmprendimiento) ?: ($e->rubro ?: null),
                     'responsables'         => $gente
                         ->map(fn ($p) => trim($p->nombreEmprendedor . ' ' . $p->apellido))
                         ->filter()->values()->all(),
@@ -108,7 +110,10 @@ class AsignacionController extends Controller
     public function updateMasivo(Request $request, int $idEvento)
     {
         abort_unless(
-            DB::table('eventos')->where('idEvento', $idEvento)->exists(),
+            DB::table('eventos')
+                ->where('idEvento', $idEvento)
+                ->whereNull('deleted_at')
+                ->exists(),
             404
         );
 
@@ -126,6 +131,7 @@ class AsignacionController extends Controller
         DB::transaction(function () use ($datos, $idEvento, $campo, $otro, $valor) {
             foreach (array_chunk(array_unique($datos['ids']), 1000) as $lote) {
                 $validos = DB::table('emprendimientos')
+                    ->whereNull('deleted_at')
                     ->whereIn('idEmprendimiento', $lote)
                     ->pluck('idEmprendimiento')
                     ->all();
@@ -182,7 +188,10 @@ class AsignacionController extends Controller
         @ini_set('memory_limit', '512M');
         @set_time_limit(120);
  
-        $evento = DB::table('eventos')->where('idEvento', $idEvento)->first();
+        $evento = DB::table('eventos')
+            ->where('idEvento', $idEvento)
+            ->whereNull('deleted_at')
+            ->first();
         abort_unless($evento, 404);
  
         $asistentes = $this->asistentesDelEvento($idEvento);
@@ -215,6 +224,7 @@ class AsignacionController extends Controller
             ->where('asistio', true);
  
         $emprendimientos = DB::table('emprendimientos')
+            ->whereNull('deleted_at')
             ->whereIn('idEmprendimiento', $asistieron)
             ->select('idEmprendimiento', 'nombreEmprendimiento')
             ->get();

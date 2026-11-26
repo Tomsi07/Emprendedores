@@ -2,6 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import { useForm, router } from '@inertiajs/vue3'
 import SidebarNav from '@/Components/SidebarNav.vue'
+import ConfirmarEliminacion from '@/Components/ConfirmarEliminacion.vue'
 
 const props = defineProps({
   eventos: {
@@ -96,6 +97,38 @@ const isEditing = ref(false)
 const editingId = ref(null)
 const tipoOtroTexto = ref('')
 
+// ---------- Detalle del evento ----------
+const detalle = ref(null)
+
+const verDetalle = (item) => {
+  detalle.value = item
+}
+
+const editarDesdeDetalle = (item) => {
+  detalle.value = null
+  abrirEditar(item)
+}
+
+// Estado calculado según las fechas del evento
+const estadoDetalle = computed(() => {
+  if (!detalle.value) return '-'
+  const hoy = new Date().toISOString().substring(0, 10)
+  const inicio = detalle.value.fecha
+  const fin = detalle.value.fechaFin || inicio
+  if (!inicio) return '-'
+  if (hoy < inicio) return 'Próximo'
+  if (hoy > fin) return 'Finalizado'
+  return 'En curso'
+})
+
+const duracionDetalle = computed(() => {
+  if (!detalle.value?.fecha || !detalle.value?.fechaFin) return '-'
+  const inicio = new Date(detalle.value.fecha + 'T00:00:00Z')
+  const fin = new Date(detalle.value.fechaFin + 'T00:00:00Z')
+  const dias = Math.round((fin - inicio) / 86400000) + 1
+  return `${dias} ${dias === 1 ? 'día' : 'días'}`
+})
+
 const form = useForm({
   nombreEvento: '',
   ciudad: '',
@@ -171,14 +204,20 @@ const submit = () => {
   }
 }
 
-const eliminar = (id) => {
-  if (!id) return
+const confirmando = ref(null)
 
-  if (confirm('¿Estás seguro de que querés eliminar este evento?')) {
-    router.delete(`/eventos/${id}`, {
-      preserveScroll: true
-    })
-  }
+const eliminar = (item) => {
+  const id = item?.idEvento || item?.id
+  if (!id) return
+  confirmando.value = { id, nombre: item.nombreEvento }
+}
+
+const confirmarEliminacion = () => {
+  const objetivo = confirmando.value
+  if (!objetivo) return
+  confirmando.value = null
+
+  router.delete(`/eventos/${objetivo.id}`, { preserveScroll: true })
 }
 
 // Campos de la ventana (línea simple) y de los filtros (caja con foco verde)
@@ -208,7 +247,7 @@ const botonPag = 'min-w-[2rem] rounded-md border px-2.5 py-1.5 text-center text-
           <div class="border-l-4 border-[#1d4b44] pl-4">
             <h1 class="text-3xl font-medium text-[#0e1729]">ACTIVIDADES / EVENTOS</h1>
             <p class="text-sm text-slate-500 mt-1">
-              Listado general de ferias, muestras y encuentros programados.
+              Listado de encuentros programados.
             </p>
           </div>
           <button
@@ -270,16 +309,16 @@ const botonPag = 'min-w-[2rem] rounded-md border px-2.5 py-1.5 text-center text-
       <!-- Tabla -->
       <section class="space-y-4">
         <div class="overflow-x-auto rounded-lg border border-slate-200">
-          <table class="w-full text-left text-sm">
+          <table class="w-full table-fixed text-left text-sm">
             <thead>
               <tr class="border-b border-slate-300 bg-slate-100 text-xs text-slate-700">
-                <th :class="th">Evento</th>
-                <th :class="th">Ciudad</th>
-                <th :class="th">Lugar</th>
-                <th :class="th">Tipo de evento</th>
-                <th :class="th">Fecha inicio</th>
-                <th :class="th">Fecha fin</th>
-                <th :class="[th, 'text-right']">Acciones</th>
+                <th class="w-[20%] px-4 py-3 font-medium">Evento</th>
+                <th class="w-[11%] px-4 py-3 font-medium">Ciudad</th>
+                <th class="w-[15%] px-4 py-3 font-medium">Lugar</th>
+                <th class="w-[13%] px-4 py-3 font-medium">Tipo de evento</th>
+                <th class="w-[10%] px-4 py-3 font-medium">Fecha inicio</th>
+                <th class="w-[10%] px-4 py-3 font-medium">Fecha fin</th>
+                <th class="w-[260px] px-4 py-3 text-right font-medium">Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -288,25 +327,41 @@ const botonPag = 'min-w-[2rem] rounded-md border px-2.5 py-1.5 text-center text-
                 :key="item.idEvento || item.id"
                 class="border-b border-slate-200 hover:bg-slate-50 transition-colors"
               >
-                <td :class="[td, 'font-semibold']">{{ item.nombreEvento }}</td>
-                <td :class="[td, 'text-slate-600']">{{ item.ciudad || '-' }}</td>
-                <td :class="[td, 'text-slate-600']">{{ item.lugar || '-' }}</td>
-                <td :class="[td, 'text-slate-600']">{{ item.tipoDeEvento || '-' }}</td>
-                <td :class="[td, 'text-slate-600']">{{ formatFecha(item.fecha) }}</td>
-                <td :class="[td, 'text-slate-600']">{{ formatFecha(item.fechaFin) }}</td>
-                <td :class="[td, 'text-right space-x-2']">
-                  <button
-                    @click="abrirEditar(item)"
-                    class="rounded-md border border-[#1d4b44] px-3 py-1.5 text-xs font-medium text-[#1d4b44] hover:bg-[#1d4b44] hover:text-white focus:outline-none focus:ring-2 focus:ring-[#2b9a82] transition-colors"
-                  >
-                    Editar
-                  </button>
-                  <button
-                    @click="eliminar(item.idEvento || item.id)"
-                    class="rounded-md border border-rose-300 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-300 transition-colors"
-                  >
-                    Eliminar
-                  </button>
+                <td :class="[td, 'min-w-0 font-semibold']">
+                  <div class="truncate" :title="item.nombreEvento">{{ item.nombreEvento }}</div>
+                </td>
+                <td :class="[td, 'min-w-0 text-slate-600']">
+                  <div class="truncate" :title="item.ciudad || ''">{{ item.ciudad || '-' }}</div>
+                </td>
+                <td :class="[td, 'min-w-0 text-slate-600']">
+                  <div class="truncate" :title="item.lugar || ''">{{ item.lugar || '-' }}</div>
+                </td>
+                <td :class="[td, 'min-w-0 text-slate-600']">
+                  <div class="truncate" :title="item.tipoDeEvento || ''">{{ item.tipoDeEvento || '-' }}</div>
+                </td>
+                <td :class="[td, 'text-slate-600 whitespace-nowrap']">{{ formatFecha(item.fecha) }}</td>
+                <td :class="[td, 'text-slate-600 whitespace-nowrap']">{{ formatFecha(item.fechaFin) }}</td>
+                <td :class="[td, 'whitespace-nowrap']">
+                  <div class="flex items-center justify-end gap-2">
+                    <button
+                      @click="verDetalle(item)"
+                      class="rounded-md border border-[#2b9a82] px-3 py-1.5 text-xs font-medium text-[#1f7a66] hover:bg-[#2b9a82] hover:text-white focus:outline-none focus:ring-2 focus:ring-[#2b9a82] transition-colors"
+                    >
+                      Ver más
+                    </button>
+                    <button
+                      @click="abrirEditar(item)"
+                      class="rounded-md border border-[#1d4b44] px-3 py-1.5 text-xs font-medium text-[#1d4b44] hover:bg-[#1d4b44] hover:text-white focus:outline-none focus:ring-2 focus:ring-[#2b9a82] transition-colors"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      @click="eliminar(item)"
+                      class="rounded-md border border-rose-300 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-300 transition-colors"
+                    >
+                      Eliminar
+                    </button>
+                  </div>
                 </td>
               </tr>
               <tr v-if="visibles.length === 0">
@@ -362,6 +417,62 @@ const botonPag = 'min-w-[2rem] rounded-md border px-2.5 py-1.5 text-center text-
         </div>
       </section>
     </main>
+
+    <!-- Detalle del evento -->
+    <div v-if="detalle" class="fixed inset-0 bg-[#0e1729]/70 flex items-center justify-center p-4 z-50">
+      <div class="bg-white max-w-2xl w-full p-8 space-y-6 border-l-4 border-[#2b9a82] max-h-[90vh] overflow-y-auto">
+        <div class="flex justify-between items-start gap-4">
+          <div>
+            <p class="text-xs uppercase tracking-wide text-[#2b9a82] font-medium">Detalle del evento</p>
+            <h3 class="text-2xl font-medium text-[#0e1729] mt-1">{{ detalle.nombreEvento }}</h3>
+          </div>
+          <button @click="detalle = null" class="text-slate-400 hover:text-slate-700 transition-colors" aria-label="Cerrar">✕</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
+          <div>
+            <p :class="etiqueta">Ciudad</p>
+            <p class="mt-1 text-sm text-[#0e1729] break-words">{{ detalle.ciudad || '-' }}</p>
+          </div>
+          <div>
+            <p :class="etiqueta">Lugar</p>
+            <p class="mt-1 text-sm text-[#0e1729] break-words">{{ detalle.lugar || '-' }}</p>
+          </div>
+          <div>
+            <p :class="etiqueta">Tipo de evento</p>
+            <p class="mt-1 text-sm font-medium text-[#1d4b44]">{{ detalle.tipoDeEvento || '-' }}</p>
+          </div>
+          <div>
+            <p :class="etiqueta">Estado</p>
+            <p class="mt-1 text-sm font-medium text-[#1d4b44]">{{ estadoDetalle }}</p>
+          </div>
+          <div>
+            <p :class="etiqueta">Fecha de inicio</p>
+            <p class="mt-1 text-sm text-[#0e1729]">{{ formatFecha(detalle.fecha) }}</p>
+          </div>
+          <div>
+            <p :class="etiqueta">Fecha de finalización</p>
+            <p class="mt-1 text-sm text-[#0e1729]">{{ formatFecha(detalle.fechaFin) }}</p>
+          </div>
+          <div class="sm:col-span-2" v-if="detalle.fechaFin">
+            <p :class="etiqueta">Duración</p>
+            <p class="mt-1 text-sm text-[#0e1729]">{{ duracionDetalle }}</p>
+          </div>
+        </div>
+
+        <div class="flex justify-end items-center gap-4 pt-4 border-t border-slate-100">
+          <button @click="detalle = null" class="text-sm text-slate-500 hover:text-slate-800 transition-colors">
+            Cerrar
+          </button>
+          <button
+            @click="editarDesdeDetalle(detalle)"
+            class="rounded-md bg-[#1d4b44] px-6 py-2.5 text-sm font-medium text-white hover:bg-[#163a35] focus:outline-none focus:ring-2 focus:ring-[#2b9a82] focus:ring-offset-2 transition-colors"
+          >
+            Editar
+          </button>
+        </div>
+      </div>
+    </div>
 
     <!-- Modal Formulario -->
     <div v-if="showModal" class="fixed inset-0 bg-[#0e1729]/70 flex items-center justify-center p-4 z-50">
@@ -451,5 +562,14 @@ const botonPag = 'min-w-[2rem] rounded-md border px-2.5 py-1.5 text-center text-
         </form>
       </div>
     </div>
+
+    <ConfirmarEliminacion
+      :open="!!confirmando"
+      titulo="Eliminar evento"
+      :mensaje="`¿Estás seguro de eliminar el evento «${confirmando?.nombre}»? Se moverá a la papelera y podrás restaurarlo desde ahí.`"
+      confirmar-texto="Sí, eliminar"
+      @confirmar="confirmarEliminacion"
+      @cancelar="confirmando = null"
+    />
   </div>
 </template>

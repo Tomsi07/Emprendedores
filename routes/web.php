@@ -6,6 +6,7 @@ use App\Http\Controllers\EmprendimientoController;
 use App\Http\Controllers\EventoController;
 use App\Http\Controllers\NecesidadController;
 use App\Http\Controllers\AsignacionController;
+use App\Http\Controllers\PapeleraController;
 use Illuminate\Support\Facades\Route;
 
 // Redirecciones iniciales
@@ -33,7 +34,8 @@ Route::middleware('auth')->group(function () {
     // Los 3 CRUDs principales
     Route::resource('emprendimientos', EmprendimientoController::class);
     Route::resource('eventos', EventoController::class);
-    Route::resource('necesidades', NecesidadController::class);
+    // Las necesidades no se eliminan por separado: se borran con el emprendimiento.
+    Route::resource('necesidades', NecesidadController::class)->only(['index', 'update']);
 
 
     // Asignaciones (emprendimientos <-> eventos)
@@ -42,6 +44,11 @@ Route::middleware('auth')->group(function () {
     Route::patch('/asignaciones/{evento}/masivo', [AsignacionController::class, 'updateMasivo'])->name('asignaciones.updateMasivo');
     Route::get('/asignaciones/{evento}/exportar', [AsignacionController::class, 'exportar'])->name('asignaciones.exportar');
     Route::patch('/asignaciones/{evento}/emprendimientos/{emprendimiento}', [AsignacionController::class, 'update'])->name('asignaciones.update');
+
+    // Papelera (borrado lógico: restaurar u ocultar, nunca borrar de la BD)
+    Route::get('/papelera', [PapeleraController::class, 'index'])->name('papelera.index');
+    Route::patch('/papelera/{tipo}/{id}/restaurar', [PapeleraController::class, 'restaurar'])->name('papelera.restaurar');
+    Route::patch('/papelera/{tipo}/{id}/ocultar', [PapeleraController::class, 'ocultar'])->name('papelera.ocultar');
 
     // Superadmin
     Route::prefix('superadmin')->name('superadmin.')->group(function () {

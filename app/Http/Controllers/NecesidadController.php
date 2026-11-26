@@ -38,11 +38,4 @@ class NecesidadController extends Controller
         return redirect()->back()->with('success', 'Necesidad actualizada con éxito.');
     }
 
-    public function destroy($id)
-    {
-        $necesidad = Necesidad::findOrFail($id);
-        $necesidad->delete();
-
-        return redirect()->back()->with('success', 'Necesidad eliminada con éxito.');
-    }
 }

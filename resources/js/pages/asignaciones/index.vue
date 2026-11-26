@@ -116,8 +116,7 @@ const botonPagina =
         <div class="border-l-4 border-[#1d4b44] pl-4">
           <h1 class="text-3xl font-medium text-[#0e1729]">ASIGNACIONES</h1>
           <p class="text-sm text-slate-500 mt-1">
-            Elegí un año y después un evento para marcar qué emprendimientos fueron convocados y
-            cuáles asistieron.
+            Listado de los emprendimientos que asistieron a los eventos.
           </p>
         </div>
       </header>

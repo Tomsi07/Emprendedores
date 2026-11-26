@@ -50,8 +50,19 @@ const user = computed(() => page.props.auth.user)
       </nav>
     </div>
 
-    <!-- Sección Usuario y Cerrar Sesión -->
+    <!-- Papelera / Usuario y Cerrar Sesión -->
     <div class="border-t border-slate-800 pt-4 space-y-3">
+      <Link
+        :href="route('papelera.index')"
+        :class="[route().current('papelera.*') ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-800']"
+        class="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium transition"
+      >
+        <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5" />
+        </svg>
+        <span>Papelera</span>
+      </Link>
+
       <div v-if="user" class="px-3 py-1">
         <p class="text-xs font-semibold text-slate-200 truncate">{{ user.name }}</p>
         <p class="text-xs text-slate-400 truncate">{{ user.email }}</p>

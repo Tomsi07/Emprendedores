@@ -1,29 +1,18 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        Schema::disableForeignKeyConstraints();
-
-        foreach ([
-            'actividades',
-            'emprendedores',
-            'emprendimientos',
-            'eventos',
-            'necesidades',
-        ] as $tabla) {
-            Schema::dropIfExists($tabla);
-        }
-
-        Schema::enableForeignKeyConstraints();
+        // Sin efecto a propósito: el proyecto usa las tablas en plural
+        // (emprendedores, emprendimientos, etc.). Antes esta migración las
+        // borraba; se dejó vacía para que no destruya datos en bases nuevas.
     }
 
     public function down(): void
     {
-        // Irreversible a propósito: se restaura desde el respaldo .sql
+        //
     }
 };

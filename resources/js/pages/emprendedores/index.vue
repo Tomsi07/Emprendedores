@@ -2,6 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import { useForm, router } from '@inertiajs/vue3'
 import SidebarNav from '@/Components/SidebarNav.vue'
+import ConfirmarEliminacion from '@/Components/ConfirmarEliminacion.vue'
 
 const props = defineProps({
   emprendimientos: {
@@ -112,6 +113,16 @@ const limpiar = () => {
 const showModal = ref(false)
 const isEditing = ref(false)
 const editingId = ref(null)
+const detalle = ref(null)
+
+const verDetalle = (item) => {
+  detalle.value = item
+}
+
+const editarDesdeDetalle = (item) => {
+  detalle.value = null
+  abrirEditar(item)
+}
 
 // Opciones de estado permitidas
 const listaEstados = ['Activo', 'Inactivo', 'Suspendido']
@@ -200,17 +211,24 @@ const submit = () => {
   }
 }
 
-const eliminar = (id) => {
+const confirmando = ref(null)
+
+const eliminar = (item) => {
+  const id = item?.idEmprendimiento || item?.id
   if (!id) {
     alert('Error: No se encontró el ID del emprendimiento.')
     return
   }
 
-  if (confirm('¿Estás seguro de que querés eliminar este emprendimiento?')) {
-    router.delete(`/emprendimientos/${id}`, {
-      preserveScroll: true
-    })
-  }
+  confirmando.value = { id, nombre: item.nombreEmprendimiento }
+}
+
+const confirmarEliminacion = () => {
+  const objetivo = confirmando.value
+  if (!objetivo) return
+  confirmando.value = null
+
+  router.delete(`/emprendimientos/${objetivo.id}`, { preserveScroll: true })
 }
 
 // Campos de la ventana (línea simple) y de los filtros (caja con foco verde)
@@ -219,6 +237,7 @@ const inputLinea =
 const inputCaja =
   'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:border-[#2b9a82] focus:outline-none focus:ring-2 focus:ring-[#2b9a82]/30'
 const etiqueta = 'block text-xs text-slate-500'
+const mostrar = (valor) => (valor === null || valor === undefined || String(valor).trim() === '' ? '-' : valor)
 const th = 'px-4 py-3 font-medium'
 const td = 'px-4 py-3'
 const botonPag = 'min-w-[2rem] rounded-md border px-2.5 py-1.5 text-center text-xs font-medium transition-colors'
@@ -239,7 +258,7 @@ const botonPag = 'min-w-[2rem] rounded-md border px-2.5 py-1.5 text-center text-
         <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
           <div class="border-l-4 border-[#1d4b44] pl-4">
             <h1 class="text-3xl font-medium text-[#0e1729]">EMPRENDIMIENTOS</h1>
-            <p class="text-sm text-slate-500 mt-1">Proyectos e iniciativas registradas en Saladillo.</p>
+            <p class="text-sm text-slate-500 mt-1">Emprendimientos registrados en Saladillo.</p>
           </div>
           <button
             @click="abrirCrear"
@@ -291,15 +310,15 @@ const botonPag = 'min-w-[2rem] rounded-md border px-2.5 py-1.5 text-center text-
       <!-- Tabla -->
       <section class="space-y-4">
         <div class="overflow-x-auto rounded-lg border border-slate-200">
-          <table class="w-full text-left text-sm">
+          <table class="w-full table-fixed text-left text-sm">
             <thead>
               <tr class="border-b border-slate-300 bg-slate-100 text-xs text-slate-700">
-                <th :class="th">Emprendimiento</th>
-                <th :class="th">Rubro</th>
-                <th :class="th">Estado</th>
-                <th :class="th">Emprendedor responsable</th>
-                <th :class="th">Contacto</th>
-                <th :class="[th, 'text-right whitespace-nowrap']">Acciones</th>
+                <th class="w-[18%] px-4 py-3 font-medium">Emprendimiento</th>
+                <th class="w-[15%] px-4 py-3 font-medium">Rubro</th>
+                <th class="w-[9%] px-4 py-3 font-medium">Estado</th>
+                <th class="w-[16%] px-4 py-3 font-medium">Emprendedor responsable</th>
+                <th class="w-[18%] px-4 py-3 font-medium">Contacto</th>
+                <th class="w-[260px] px-4 py-3 text-right font-medium">Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -308,9 +327,13 @@ const botonPag = 'min-w-[2rem] rounded-md border px-2.5 py-1.5 text-center text-
                 :key="item.idEmprendimiento || item.id"
                 class="border-b border-slate-200 hover:bg-slate-50 transition-colors"
               >
-                <td :class="[td, 'font-semibold']">{{ item.nombreEmprendimiento }}</td>
-                <td :class="[td, 'text-slate-600']">{{ item.rubro || '-' }}</td>
-                <td :class="td">
+                <td :class="[td, 'min-w-0 font-semibold']">
+                  <div class="truncate" :title="item.nombreEmprendimiento">{{ item.nombreEmprendimiento }}</div>
+                </td>
+                <td :class="[td, 'min-w-0 text-slate-600']">
+                  <div class="truncate" :title="item.rubro || ''">{{ item.rubro || '-' }}</div>
+                </td>
+                <td :class="[td, 'whitespace-nowrap']">
                   <span
                     class="inline-flex items-center gap-2 text-xs font-medium"
                     :class="{
@@ -330,20 +353,35 @@ const botonPag = 'min-w-[2rem] rounded-md border px-2.5 py-1.5 text-center text-
                     {{ item.estado || 'Activo' }}
                   </span>
                 </td>
-                <td :class="[td, 'text-slate-700']">
-                  <span v-if="item.emprendedor">
-                    {{ item.emprendedor.nombreEmprendedor }} {{ item.emprendedor.apellido || '' }}
-                  </span>
+                <td :class="[td, 'min-w-0 text-slate-700']">
+                  <template v-if="item.emprendedor">
+                    <div class="truncate" :title="`${item.emprendedor.nombreEmprendedor} ${item.emprendedor.apellido || ''}`.trim()">
+                      {{ item.emprendedor.nombreEmprendedor }} {{ item.emprendedor.apellido || '' }}
+                    </div>
+                  </template>
                   <span v-else class="text-slate-400 italic">Sin asignar</span>
                 </td>
-                <td :class="[td, 'text-slate-600']">
-                  <template v-if="contactoDe(item).length">
-                    <span v-for="(c, i) in contactoDe(item)" :key="i" class="block">{{ c }}</span>
-                  </template>
+                <td :class="[td, 'min-w-0 text-slate-600']">
+                  <div v-if="contactoDe(item).length" class="max-h-20 space-y-0.5 overflow-y-auto">
+                    <div
+                      v-for="(c, i) in contactoDe(item)"
+                      :key="i"
+                      class="truncate"
+                      :title="c"
+                    >
+                      {{ c }}
+                    </div>
+                  </div>
                   <span v-else class="text-slate-400">-</span>
                 </td>
-                <td :class="[td, 'w-px whitespace-nowrap']">
+                <td :class="[td, 'whitespace-nowrap']">
                   <div class="flex items-center justify-end gap-2">
+                    <button
+                      @click="verDetalle(item)"
+                      class="rounded-md border border-[#2b9a82] px-3 py-1.5 text-xs font-medium text-[#1f7a66] hover:bg-[#2b9a82] hover:text-white focus:outline-none focus:ring-2 focus:ring-[#2b9a82] transition-colors"
+                    >
+                      Ver más
+                    </button>
                     <button
                       @click="abrirEditar(item)"
                       class="rounded-md border border-[#1d4b44] px-3 py-1.5 text-xs font-medium text-[#1d4b44] hover:bg-[#1d4b44] hover:text-white focus:outline-none focus:ring-2 focus:ring-[#2b9a82] transition-colors"
@@ -351,7 +389,7 @@ const botonPag = 'min-w-[2rem] rounded-md border px-2.5 py-1.5 text-center text-
                       Editar
                     </button>
                     <button
-                      @click="eliminar(item.idEmprendimiento || item.id)"
+                      @click="eliminar(item)"
                       class="rounded-md border border-rose-300 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-300 transition-colors"
                     >
                       Eliminar
@@ -412,6 +450,73 @@ const botonPag = 'min-w-[2rem] rounded-md border px-2.5 py-1.5 text-center text-
         </div>
       </section>
     </main>
+
+    <!-- Detalle del emprendimiento -->
+    <div v-if="detalle" class="fixed inset-0 bg-[#0e1729]/70 flex items-center justify-center p-4 z-50">
+      <div class="bg-white max-w-2xl w-full p-8 space-y-6 border-l-4 border-[#2b9a82] max-h-[90vh] overflow-y-auto">
+        <div class="flex justify-between items-start gap-4">
+          <div>
+            <p class="text-xs uppercase tracking-wide text-[#2b9a82] font-medium">Detalle del emprendimiento</p>
+            <h3 class="text-2xl font-medium text-[#0e1729] mt-1">{{ detalle.nombreEmprendimiento }}</h3>
+          </div>
+          <button @click="detalle = null" class="text-slate-400 hover:text-slate-700 transition-colors" aria-label="Cerrar">✕</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
+          <div>
+            <p :class="etiqueta">Rubro</p>
+            <p class="mt-1 text-sm text-[#0e1729] break-words">{{ mostrar(detalle.rubro) }}</p>
+          </div>
+          <div>
+            <p :class="etiqueta">Estado</p>
+            <p class="mt-1 text-sm font-medium text-[#1d4b44]">{{ detalle.estado || 'Activo' }}</p>
+          </div>
+          <div>
+            <p :class="etiqueta">Emprendedor responsable</p>
+            <p class="mt-1 text-sm text-[#0e1729] break-words">
+              <template v-if="detalle.emprendedor">
+                {{ mostrar(detalle.emprendedor.nombreEmprendedor) }} {{ mostrar(detalle.emprendedor.apellido) }}
+              </template>
+              <template v-else>Sin asignar</template>
+            </p>
+          </div>
+          <div>
+            <p :class="etiqueta">Contacto</p>
+            <p class="mt-1 text-sm text-[#0e1729] break-words">
+              <template v-if="detalle.emprendedor">
+                <span class="block">{{ mostrar(detalle.emprendedor.telefono) }}</span>
+                <span class="block">{{ mostrar(detalle.emprendedor.email) }}</span>
+              </template>
+              <template v-else>-</template>
+            </p>
+          </div>
+          <div class="sm:col-span-2">
+            <p :class="etiqueta">Productos y/o servicios específicos</p>
+            <p class="mt-1 text-sm text-[#0e1729] whitespace-pre-line break-words">{{ mostrar(detalle.productosServicios) }}</p>
+          </div>
+          <div class="sm:col-span-2">
+            <p :class="etiqueta">Necesidades</p>
+            <p class="mt-1 text-sm text-[#0e1729] whitespace-pre-line break-words">{{ mostrar(detalle.necesidades) }}</p>
+          </div>
+          <div>
+            <p :class="etiqueta">Fecha de registro</p>
+            <p class="mt-1 text-sm text-[#0e1729]">{{ mostrar(detalle.fechaAlta) }}</p>
+          </div>
+        </div>
+
+        <div class="flex justify-end items-center gap-4 pt-4 border-t border-slate-100">
+          <button @click="detalle = null" class="text-sm text-slate-500 hover:text-slate-800 transition-colors">
+            Cerrar
+          </button>
+          <button
+            @click="editarDesdeDetalle(detalle)"
+            class="rounded-md bg-[#1d4b44] px-6 py-2.5 text-sm font-medium text-white hover:bg-[#163a35] focus:outline-none focus:ring-2 focus:ring-[#2b9a82] focus:ring-offset-2 transition-colors"
+          >
+            Editar
+          </button>
+        </div>
+      </div>
+    </div>
 
     <!-- Modal Formulario -->
     <div v-if="showModal" class="fixed inset-0 bg-[#0e1729]/70 flex items-center justify-center p-4 z-50">
@@ -497,5 +602,14 @@ const botonPag = 'min-w-[2rem] rounded-md border px-2.5 py-1.5 text-center text-
         </form>
       </div>
     </div>
+
+    <ConfirmarEliminacion
+      :open="!!confirmando"
+      titulo="Eliminar emprendimiento"
+      :mensaje="`¿Estás seguro de eliminar «${confirmando?.nombre}»? Se moverá a la papelera y podrás restaurarlo desde ahí.`"
+      confirmar-texto="Sí, eliminar"
+      @confirmar="confirmarEliminacion"
+      @cancelar="confirmando = null"
+    />
   </div>
 </template>

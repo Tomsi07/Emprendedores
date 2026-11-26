@@ -1,15 +1,24 @@
 <script setup>
 import { Head, Link, router } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import ConfirmarEliminacion from '@/Components/ConfirmarEliminacion.vue';
 
 defineProps({
     superadmin: Object,
     usuarios: Object,
 });
 
-function eliminar(id, nombre) {
-    if (confirm(`¿Eliminar al usuario "${nombre}"? Esta acción no se puede deshacer.`)) {
-        router.delete(route('superadmin.usuarios.destroy', id));
-    }
+const confirmando = ref(null);
+
+function eliminar(usuario) {
+    confirmando.value = { id: usuario.id, nombre: usuario.name };
+}
+
+function confirmarEliminacion() {
+    const objetivo = confirmando.value;
+    if (!objetivo) return;
+    confirmando.value = null;
+    router.delete(route('superadmin.usuarios.destroy', objetivo.id));
 }
 </script>
 
@@ -69,7 +78,7 @@ function eliminar(id, nombre) {
                             Editar
                         </Link>
                         <button
-                            @click="eliminar(usuario.id, usuario.name)"
+                            @click="eliminar(usuario)"
                             class="ms-4 text-sm text-red-500 hover:text-red-700"
                         >
                             Eliminar
@@ -98,5 +107,14 @@ function eliminar(id, nombre) {
                 />
             </template>
         </div>
+
+        <ConfirmarEliminacion
+            :open="!!confirmando"
+            titulo="Eliminar usuario"
+            :mensaje="`¿Estás seguro de eliminar al usuario «${confirmando?.nombre}»? Se moverá a la papelera.`"
+            confirmar-texto="Sí, eliminar"
+            @confirmar="confirmarEliminacion"
+            @cancelar="confirmando = null"
+        />
     </div>
 </template>
