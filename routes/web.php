@@ -16,7 +16,7 @@ Route::get('/', function () {
 
 Route::get('/dashboard', function () {
     return redirect()->route('emprendimientos.index');
-})->middleware(['auth', 'verified'])->name('dashboard');
+})->middleware('auth')->name('dashboard');
 
 // Rutas protegidas
 Route::middleware('auth')->group(function () {
@@ -32,8 +32,10 @@ Route::middleware('auth')->group(function () {
     Route::delete('/emprendedores/{id}', [EmprendedorController::class, 'destroy'])->name('emprendedores.destroy');
 
     // Los 3 CRUDs principales
-    Route::resource('emprendimientos', EmprendimientoController::class);
-    Route::resource('eventos', EventoController::class);
+    Route::resource('emprendimientos', EmprendimientoController::class)
+        ->only(['index', 'store', 'update', 'destroy']);
+    Route::resource('eventos', EventoController::class)
+        ->only(['index', 'store', 'update', 'destroy']);
     // Las necesidades no se eliminan por separado: se borran con el emprendimiento.
     Route::resource('necesidades', NecesidadController::class)->only(['index', 'update']);
 
@@ -50,20 +52,7 @@ Route::middleware('auth')->group(function () {
     Route::patch('/papelera/{tipo}/{id}/restaurar', [PapeleraController::class, 'restaurar'])->name('papelera.restaurar');
     Route::patch('/papelera/{tipo}/{id}/ocultar', [PapeleraController::class, 'ocultar'])->name('papelera.ocultar');
 
-    // Superadmin
-    Route::prefix('superadmin')->name('superadmin.')->group(function () {
-        Route::get('/', [App\Http\Controllers\SuperAdminController::class, 'index'])->name('panel');
-        Route::resource('usuarios', App\Http\Controllers\SuperAdmin\UsuarioController::class)->except(['show']);
-    });
-
 });
-require __DIR__.'/auth.php';
-
-    // Superadmin
-    Route::prefix('superadmin')->name('superadmin.')->group(function () {
-        Route::get('/', [App\Http\Controllers\SuperAdminController::class, 'index'])->name('panel');
-        Route::resource('usuarios', App\Http\Controllers\SuperAdmin\UsuarioController::class)->except(['show']);
-    });
 
 require __DIR__.'/auth.php';
 

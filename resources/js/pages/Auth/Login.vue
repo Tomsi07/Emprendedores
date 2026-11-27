@@ -1,12 +1,8 @@
 <script setup>
-import Checkbox from '@/Components/Checkbox.vue';
 import InputError from '@/Components/InputError.vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
 
 defineProps({
-    canResetPassword: {
-        type: Boolean,
-    },
     status: {
         type: String,
     },
@@ -15,7 +11,6 @@ defineProps({
 const form = useForm({
     email: '',
     password: '',
-    remember: false,
 });
 
 function submit() {
@@ -111,21 +106,6 @@ function submit() {
                             autocomplete="current-password"
                         />
                         <InputError class="mt-2" :message="form.errors.password" />
-                    </div>
-
-                    <div class="mt-6 flex items-center justify-between">
-                        <label class="flex items-center">
-                            <Checkbox name="remember" v-model:checked="form.remember" />
-                            <span class="ms-2 text-sm text-gray-600">Recordarme</span>
-                        </label>
-
-                        <Link
-                            v-if="canResetPassword"
-                            :href="route('password.request')"
-                            class="text-sm text-gray-500 hover:text-gray-800"
-                        >
-                            ¿Olvidaste tu contraseña?
-                        </Link>
                     </div>
 
                     <button
